@@ -6,10 +6,10 @@ from agrc import parse_address
 from AddressAttributes import addAddressAttributes
 
 sgid = r'C:\sde\SGID_internal\SGID_agrc.sde'
-sgid_GEO = r'C:\ZBECK\BlueStakes\stagingBS.gdb\SGID_GEOGRAPHIC'
-stageDB = r'C:\ZBECK\BlueStakes\stagingBS.gdb'
-schemaDB = r'C:\ZBECK\BlueStakes\schemaBS.gdb'
-outLoc = r'C:\ZBECK\BlueStakes\outBlueStakes'
+sgid_GEO = r'..\stagingBS.gdb\SGID_GEOGRAPHIC'
+stageDB = r'..\stagingBS.gdb'
+schemaDB = r'..\schemaBS.gdb'
+outLoc = r'..\outBlueStakes'
 
 
 fipsNum = ['49001', '49003', '49005', '49007', '49009', '49011', '49013', '49015', '49017', '49019', '49021', 
@@ -85,20 +85,18 @@ def parcels_primary_and_secondary():
 
     idErrors = ['', None, '00-0000-000', '00-0000-0000', '0000000', '0', '00']
 
-    # '''-----Copy Parcels to SGID_GEOGRAPHIC staging area-----'''
-    # {'Beaver':'49001', 'BoxElder':'49003', 'Cache':'49005', 'Carbon':'49007', 'Daggett':'49009',
+    '''-----Copy Parcels to SGID_GEOGRAPHIC staging area-----'''
+    # parFipsDict = {'Beaver':'49001', 'BoxElder':'49003', 'Cache':'49005', 'Carbon':'49007', 'Daggett':'49009',
     #  'Davis':'49011', 'Duchesne':'49013', 'Emery':'49015', 'Garfield':'49017', 'Grand':'49019',
     #  'Iron':'49021', 'Juab':'49023', 'Kane':'49025', 'Millard':'49027', 'Morgan':'49029',
     #  'Piute':'49031', 'Rich':'49033', 'SaltLake':'49035', 'SanJuan':'49037', 'Sanpete':'49039',
     #  'Sevier':'49041', 'Summit':'49043', 'Tooele':'49045', 'Uintah':'49047', 'Utah':'49049',
     #  'Wasatch':'49051', 'Washington':'49053', 'Wayne':'49055', 'Weber':'49057'}
-
-    # parFipsDict = {'Emery':'49015', 'Daggett':'49009', 'Davis':'49011', 'Juab':'49023', 'Kane':'49025',
-    #                'SanJuan':'49037', 'Sevier':'49041', 'Utah':'49049', 'Washington':'49053',
-    #                'Wayne':'49055', 'Weber':'49057'}
-
-    parFipsDict = {'Davis':'49011', 'Grand':'49019',
-                   'Utah':'49049', 'Wasatch':'49051', 'Washington':'49053', 'Weber':'49057'}
+ 
+    parFipsDict = {'Davis':'49011', 'Morgan':'49029', 'SaltLake':'49035', 'Tooele':'49045',
+                   'Utah':'49049', 'Washington':'49053', 'Weber':'49057'}
+    
+    # parFipsDict = {'Beaver':'49001', 'Davis':'49011', 'Emery':'49015', 'Utah':'49049', 'Washington':'49053', 'Weber':'49057'}
 
     explode_polygons = ['Uintah']
 
@@ -208,6 +206,12 @@ def parcels_primary_and_secondary():
             arcpy.CopyFeatures_management(os.path.join(stageDB, parBS_PrimaryOut), parBS_PrimaryOutShp)
             arcpy.CopyFeatures_management(os.path.join(stageDB, parBS_SecondaryOut), parBS_SecondaryOutShp)
 
+            # # convert output shapefiles to kmz
+            # out_kmz_file = os.path.join(outLoc, f'TGR{parFips}', f'par{parFips}.kmz')
+            # county_parcel_FL = arcpy.management.MakeFeatureLayer(parBS_PrimaryOutShp, 'county_parcel_FL')
+            # arcpy.LayerToKML_conversion(county_parcel_FL, out_kmz_file)
+            # print(f'Exported {parBS_PrimaryOutShp} to {out_kmz_file}')
+
             print(f'Copied {parBS_PrimaryOut} to county folder')
             print('')
 
@@ -311,6 +315,8 @@ def addressPoints():
 
     with arcpy.EnvManager(workspace=sgid_GEO):
         arcpy.env.overwriteOutput = True
+        if arcpy.Exists(addptsSGID_geo):
+            arcpy.Delete_management(addptsSGID_geo)
         #---Copy Address Points to SGID_GEOGRAPHIC staging area
         arcpy.CopyFeatures_management(os.path.join(sgid, 'SGID.LOCATION.AddressPoints'), addptsSGID_geo)
 
@@ -354,10 +360,10 @@ def roads():
     print('Starting Roads  ' + str(datetime.datetime.now()))
 
     global annoRdSegsSELECT
-    annoRdSegsSELECT = r'C:\ZBECK\BlueStakes\stagingBS.gdb\DOMINION_GEOGRAPHIC\RoadSegs_DominionSelect'
+    annoRdSegsSELECT = r'C:\ZBECK\BlueStakes\stagingBS.gdb\ENBRIDGE_GEOGRAPHIC\RoadSegs_EnbridgeSelect'
 
-    from DominionLabelConverter import createDominionAnnoRds
-    from DominionLabelConverter import outputSelectDominionRdSegs
+    from EnbridgeLabelConverter import createEnbridgeAnnoRds
+    from EnbridgeLabelConverter import outputSelectEnbridgeRdSegs
 
     env.workspace = sgid
     arcpy.env.overwriteOutput = True
@@ -368,6 +374,8 @@ def roads():
     #----Move Roads to SGID_GEOGRAPHIC staging area
     with arcpy.EnvManager(workspace=sgid):
         arcpy.env.overwriteOutput = True
+        if arcpy.Exists(roadsSGID):
+            arcpy.Delete_management(roadsSGID)
         arcpy.CopyFeatures_management('SGID.TRANSPORTATION.Roads', roadsSGID)
         print('Copied roads to StagingDB')
 
@@ -548,7 +556,7 @@ def roads():
                                    0, 1, S_FIPS, AGRC_MDATE, ADDRESS_SY, shp))
 
                 if addHWY[:2] == 'SR':
-                    if srcRow[2][:3] != 'HWY':
+                    if removeNone(srcRow[2])[:3] != 'HWY':
                         addHWY = addHWY.replace('SR', 'Hwy')
                         FULLNAME_hwy = FULLNAME_hwy.replace('SR', 'Hwy')
 
@@ -556,7 +564,7 @@ def roads():
                                            0, 1, S_FIPS, AGRC_MDATE, ADDRESS_SY, shp))
 
                 if addHWY[:3] == 'US ':
-                    if srcRow[2][:3] != 'HWY':
+                    if removeNone(srcRow[2])[:3] != 'HWY':
                         addHWY = addHWY.replace('US', 'Hwy')
                         FULLNAME_hwy = FULLNAME_hwy.replace('US', 'Hwy')
 
@@ -647,16 +655,16 @@ def roads():
         del tarRows
         del srcRows
 
-    createDominionAnnoRds()
-    outputSelectDominionRdSegs(roadsSGID)
+    createEnbridgeAnnoRds()
+    outputSelectEnbridgeRdSegs(roadsSGID)
 
-     #---Add Dominion Road Segments------------
+     #---Add Enbridge Road Segments------------
     count = int(arcpy.GetCount_management(annoRdSegsSELECT).getOutput(0))
     if count > 1:
-        print(f'Appending {count} Dominion Road Segments')
+        print(f'Appending {count} Enbridge Road Segments')
         arcpy.Append_management(annoRdSegsSELECT, roadsBS, 'NO_TEST')
     else:
-        print('NO DOMINION ROAD SEGMENTS ADDED')
+        print('NO ENBRIDGE ROAD SEGMENTS ADDED')
 
      #---Copy Roads to Blues Stakes root level-----------------
     arcpy.CopyFeatures_management(roadsBS, os.path.join(outLoc, 'TGR_StWide_lkA.shp'))
@@ -681,9 +689,18 @@ def municipalities():
 
     with arcpy.EnvManager(workspace=sgid):
         arcpy.env.overwriteOutput = True
+        if arcpy.Exists(munisWithAFB):
+            arcpy.Delete_management(munisWithAFB)
+            print(f'Deleted {munisWithAFB}')
+        if arcpy.Exists(muni):
+            arcpy.Delete_management(muni)
+            print(f'Deleted {muni}')
         #---Copy Municipalites and Townships to SGID_GEOGRAPHIC staging area
         arcpy.CopyFeatures_management('SGID.BOUNDARIES.Municipalities', munisWithAFB)
         #arcpy.CopyFeatures_management('SGID.BOUNDARIES.MetroTownships', metroTownships)
+
+    if not arcpy.Exists(hillAFB):
+        raise RuntimeError(f'HillAFB feature class not found: {hillAFB}')
 
     #---Clip out Hill Air force Base
     arcpy.Erase_analysis(munisWithAFB, hillAFB, muni)
@@ -737,6 +754,11 @@ def mileposts():  # DEPRECATED old SGID mileposts
     with arcpy.EnvManager(workspace=sgid):
         arcpy.env.overwriteOutput = True
         #---Copy new Exits and Mileposts to Staging DB
+        if arcpy.Exists(exits):
+            arcpy.Delete_management(exits)
+        if arcpy.Exists(milePosts):
+            arcpy.Delete_management(milePosts)
+
         arcpy.CopyFeatures_management('SGID.TRANSPORTATION.Roads_FreewayExits', exits)
         arcpy.CopyFeatures_management('SGID.TRANSPORTATION.UDOTMileposts', milePosts)
         print ('Copied SGID.TRANSPORTATION.Roads_FreewayExits to staging DB')
@@ -818,9 +840,15 @@ def mileposts_RP():
 
     with arcpy.EnvManager(workspace=sgid):
         arcpy.env.overwriteOutput = True
+        if arcpy.Exists(exits):
+            arcpy.Delete_management(exits) 
+        if arcpy.Exists(milePosts):
+            arcpy.Delete_management(milePosts)
+
         #---Copy new Exits and Mileposts to Staging DB
         agol_to_fgdb(exits_agol, sgid_GEO, 'Roads_FreewayExits')
         arcpy.CopyFeatures_management('SGID.TRANSPORTATION.UDOT_MileReferencePosts', milePosts)
+
         print('Copied UDOT AGOL Exits to staging DB')
         print('Copied SGID.TRANSPORTATION.UDOT_MileReferencePosts to staging DB')
 
@@ -1447,24 +1475,25 @@ def miscTransportation():
     ski_lifts = os.path.join(sgid_GEO, 'SkiLifts')
     transmission_lines = os.path.join(sgid_GEO, 'TransmissionLines')
     electric_lines = os.path.join(sgid_GEO, 'ElectricLines')
-    dominion_parcelsBS = os.path.join(stageDB, r'DOMINION_GEOGRAPHIC\Parcels_Dominion')
-    source_dominion = r'C:\ZBECK\BlueStakes\DominionEnergy\DEUWI_BlueStakes_UGRC.gdb\Property'
+    enbridge_parcelsBS = os.path.join(stageDB, r'ENBRIDGE_GEOGRAPHIC\Parcels_Enbridge')
+    source_enbridge = r'C:\ZBECK\BlueStakes\Enbridge\EGUWI_BlueStakes_UGRC.gdb\Property'
     miscTransBS = os.path.join(stageDB, 'TGR_StWide_lkC')
 
-    #---Load Dominion parcels from past year---
-    count = int(arcpy.GetCount_management(dominion_parcelsBS).getOutput(0))
+    #---Load Enbridge parcels from past year---
+    count = int(arcpy.GetCount_management(enbridge_parcelsBS).getOutput(0))
     if count > 1:
         print (count)
-        arcpy.TruncateTable_management(dominion_parcelsBS)
-        print ('Truncated Dominion Parcels')
+        arcpy.TruncateTable_management(enbridge_parcelsBS)
+        print ('Truncated Enbridge Parcels')
 
     today = datetime.datetime.now()
 
-    flds = ['OBJECTID', 'DATECREATED', 'DATEMODIFIED', 'SHAPE@', 'SUBTYPECD']
+    # flds = ['OBJECTID', 'DATECREATED', 'DATEMODIFIED', 'SHAPE@', 'SUBTYPECD']
+    flds = ['OBJECTID', 'CREATIONDATE', 'LASTUPDATE', 'SHAPE@', 'SUBTYPECD']
     iFlds = ['DATECREATED', 'DATEMODIFIED', 'SUBTYPECD', 'SHAPE@']
 
-    with arcpy.da.SearchCursor(source_dominion, flds) as scursor, \
-        arcpy.da.InsertCursor(dominion_parcelsBS, iFlds) as icursor:
+    with arcpy.da.SearchCursor(source_enbridge, flds) as scursor, \
+        arcpy.da.InsertCursor(enbridge_parcelsBS, iFlds) as icursor:
         for row in scursor:
             oid = row[0]
 
@@ -1492,6 +1521,12 @@ def miscTransportation():
 
     with arcpy.EnvManager(workspace=sgid):
         arcpy.env.overwriteOutput = True
+        if arcpy.Exists(ski_lifts):
+            arcpy.Delete_management(ski_lifts)
+        if arcpy.Exists(transmission_lines):
+            arcpy.Delete_management(transmission_lines)
+        if arcpy.Exists(electric_lines):
+            arcpy.Delete_management(electric_lines)
         arcpy.CopyFeatures_management('SGID.RECREATION.SkiLifts', ski_lifts)
         arcpy.CopyFeatures_management('SGID.UTILITIES.TransmissionLines', transmission_lines)
         arcpy.CopyFeatures_management('SGID.UTILITIES.ElectricalLines', electric_lines)
@@ -1507,7 +1542,7 @@ def miscTransportation():
     ski_flds = ['LIFT_NAME', 'SHAPE@']
     transmission_flds = ['LAYER', 'SHAPE@']
     electric_flds = ['SHAPE@']
-    dominion_flds = ['SHAPE@']
+    enbridge_flds = ['SHAPE@']
     bs_flds = ['FENAME', 'CFCC2', 'SHAPE@']
 
     #-------Ski lifts--------
@@ -1552,20 +1587,20 @@ def miscTransportation():
             icursor.insertRow((fename, cfcc2, shp))
 
 
-    #--------Dominion Parcels---------
-    dominion_roads = r'C:\ZBECK\BlueStakes\stagingBS.gdb\DOMINION_GEOGRAPHIC\RoadSegs_DominionSelect'
-    dominion_roads_FL = arcpy.MakeFeatureLayer_management(dominion_roads, 'dominion_roads_FL')
+    #--------Enbridge Parcels---------
+    enbridge_roads = r'C:\ZBECK\BlueStakes\stagingBS.gdb\ENBRIDGE_GEOGRAPHIC\RoadSegs_EnbridgeSelect'
+    enbridge_roads_FL = arcpy.MakeFeatureLayer_management(enbridge_roads, 'enbridge_roads_FL')
 
-    dominion_parcelsBS_FL = arcpy.MakeFeatureLayer_management(dominion_parcelsBS, 'dominion_parcelsBS')
+    enbridge_parcelsBS_FL = arcpy.MakeFeatureLayer_management(enbridge_parcelsBS, 'enbridge_parcelsBS')
 
-    arcpy.SelectLayerByLocation_management(dominion_parcelsBS_FL, 'WITHIN_A_DISTANCE', \
-                                           dominion_roads_FL, '175 Meters')
+    arcpy.SelectLayerByLocation_management(enbridge_parcelsBS_FL, 'WITHIN_A_DISTANCE', \
+                                           enbridge_roads_FL, '175 Meters')
 
-    selected = arcpy.GetCount_management(dominion_parcelsBS_FL)
+    selected = arcpy.GetCount_management(enbridge_parcelsBS_FL)
     selCount = int(selected.getOutput(0))
     print (selCount)
 
-    with arcpy.da.SearchCursor(dominion_parcelsBS_FL, 'SHAPE@') as scursor, \
+    with arcpy.da.SearchCursor(enbridge_parcelsBS_FL, 'SHAPE@') as scursor, \
         arcpy.da.InsertCursor(miscTransBS, bs_flds) as icursor:
         for row in scursor:
             fename = ''
@@ -1772,7 +1807,7 @@ def addedPoints():
         arcpy.CopyFeatures_management('SGID.SOCIETY.FireStations', fireStnPts)
         arcpy.CopyFeatures_management('SGID.SOCIETY.PublicLibraries', libraryPts)
         arcpy.CopyFeatures_management('SGID.SOCIETY.LiquorStores', liquorPts)
-        arcpy.CopyFeatures_management('SGID.SOCIETY.LawEnforcement', policePts)
+        arcpy.CopyFeatures_management('SGID.SOCIETY.LawEnforcementLocations', policePts)
         arcpy.CopyFeatures_management('SGID.SOCIETY.PostOffices', postOfficePts)
         arcpy.CopyFeatures_management('SGID.SOCIETY.Schools_PreKto12', schoolPts)
         arcpy.CopyFeatures_management('SGID.SOCIETY.Schools_HigherEducation', schoolHigherEdPts)
@@ -1790,7 +1825,7 @@ def addedPoints():
 
     bs_flds = ['NAME', 'SHAPE@']
 
-    pointFC_List = [correctionsPts, policePts, fireStnPts]
+    pointFC_List = [correctionsPts, fireStnPts]
 
     #---Loop through feature classes that have common fields-------
     for pointFC in pointFC_List:
@@ -1812,6 +1847,25 @@ def addedPoints():
                 icursor.insertRow((NAME, shp))
 
             print ('Added ' + pointFC)
+
+    law_enforcement_flds = ['name', 'SHAPE@']
+    with arcpy.da.SearchCursor(policePts, law_enforcement_flds) as scursor, \
+        arcpy.da.InsertCursor(addedPtsBS, bs_flds) as icursor:
+        for row in scursor:
+            if row[0] != None:
+                NAME = row[0]
+                if 'UNIFIED POLICE DEPARTMENT' in NAME:
+                    NAME = NAME.replace('UNIFIED POLICE DEPARTMENT', 'UPD')
+                if NAME == 'FISH AND WILDLIFE SERVICE OFFICE OF LAW ENFORCEMENT BEAR RIVER MIGRATORY BIRD REFUGE':
+                    NAME = NAME.replace('FISH AND WILDLIFE SERVICE', 'USFWS')
+                if NAME == 'UINTA WASATCH CACHE  NATIONAL FOREST HEBER KAMAS RANGER DISTRICT HEBER CITY OFFICE':
+                    NAME = NAME.replace('NATIONAL', 'NATL')
+            
+            shp = row[1]
+
+            icursor.insertRow((NAME, shp))
+
+    print ('Added ' + policePts)   
 
     library_flds = ['LIBRARY', 'SHAPE@']
     with arcpy.da.SearchCursor(libraryPts, library_flds) as scursor, \
@@ -1929,6 +1983,9 @@ def counties():
     #---Move Utah boundary to SGID_GEOGRAPHIC staging area
     with arcpy.EnvManager(workspace=sgid_GEO):
         arcpy.env.overwriteOutput = True
+        if arcpy.Exists(utah):
+            arcpy.Delete_management(utah)
+
         arcpy.CopyFeatures_management(os.path.join(sgid, 'SGID.BOUNDARIES.Utah'), utah)
 
     #---Check for County BlueStakes schema
@@ -2089,6 +2146,8 @@ def oilAndGasWells():
 
     with arcpy.EnvManager(workspace=sgid):
         arcpy.env.overwriteOutput = True
+        if arcpy.Exists(og):
+            arcpy.Delete_management(og)
         arcpy.CopyFeatures_management('SGID.ENERGY.OilGasWells', og)
 
     #---Check for BlueStakes schema
@@ -2180,7 +2239,7 @@ def copyCounties():
 # copyCounties()
 
 # addressPoints(); #Last updated 6/24/2020
-counties(); #Last updated 6/23/2020
+# counties(); #Last updated 6/23/2020
 # mileposts_RP(); #Last updated 6/24/2020
 # milepostsCombined() #Last updated 6/24/2020
 # municipalities(); #Last updated 6/23/2020
